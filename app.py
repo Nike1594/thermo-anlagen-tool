@@ -1804,7 +1804,7 @@ elif prozess_auswahl == "Kälteanlage (Kompressionskältemaschine)":
                 mapping = {
                     1: '1',
                     2: '2',
-                    3: '10',
+                    3: '2zk',
                     4: '7',
                     5: '3',
                     6: '4',
