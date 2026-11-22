@@ -1763,6 +1763,35 @@ elif prozess_auswahl == "Kälteanlage (Kompressionskältemaschine)":
                 st.markdown(f'<div style="display:flex; justify-content:center; width: 100%;">{svg_code}</div>', unsafe_allow_html=True)
             except FileNotFoundError:
                 st.warning("Das Bild 'Kaelte_2_stufig_basis.svg' fehlt noch im Ordner.")
+
+        elif not has_mdf and has_zk:
+            try:
+                with open("Kaelte_2_stufig_zk.svg", "r", encoding="utf-8") as file:
+                    svg_code = file.read()
+
+                mapping = {
+                    1: '1',
+                    2: '2',
+                    3: '2zk',
+                    4: '4',
+                    5: '5',
+                    6: '9'
+                }
+
+                for svg_idx, backend_idx in mapping.items():
+                    if backend_idx in kaelte_prozess.zustand:
+                        T = kaelte_prozess.zustand[backend_idx]['T'] - 273.15
+                        p = kaelte_prozess.zustand[backend_idx]['p'] / 100000
+                        h = kaelte_prozess.zustand[backend_idx]['h'] / 1000
+
+                        svg_code = svg_code.replace(f"{{T{svg_idx}}}", f"{T:.1f}")
+                        svg_code = svg_code.replace(f"{{p{svg_idx}}}", f"{p:.2f}")
+                        svg_code = svg_code.replace(f"{{h{svg_idx}}}", f"{h:.1f}")
+
+                svg_code = apply_theme_to_svg(svg_code)
+                st.markdown(f'<div style="display:flex; justify-content:center; width: 100%;">{svg_code}</div>', unsafe_allow_html=True)
+            except FileNotFoundError:
+                st.warning("Das Bild 'Kaelte_2_stufig_zk.svg' fehlt noch im Ordner.")
                 
         elif has_mdf and mdf_mode_key == "partiell" and not has_zk:
             try:
