@@ -2013,7 +2013,7 @@ elif prozess_auswahl == "Kälteanlage (Kompressionskältemaschine)":
     st.divider()
     bautyp_text = "zweistufig" if is_2stage else "einstufig"
     st.subheader(f"Parameterstudie: COP (Wärmepumpe) vs. EER (Kältemaschine)")
-    st.write(f"Einfluss der Temperaturniveaus auf die Effizienz im **{bautyp_text}** Betrieb. Der graue Bereich markiert die absolute technische Grenze durch Ölzersetzung im Verdichter (Heißgastemperatur $> 120 °C$).")
+    st.write(f"Einfluss der Temperaturniveaus auf die Effizienz im **{bautyp_text}**en Betrieb. Der graue Bereich markiert die absolute technische Grenze durch Ölzersetzung im Verdichter (Heißgastemperatur $> 120 °C$).")
     
     if st.button("Parameterfelder berechnen (Contour-Plots)"):
         with st.spinner(f"Berechne Leistungsfelder ({bautyp_text}) inklusive Verdichterschutz..."):
