@@ -13,13 +13,13 @@ def _saettigungslinie_fluid(fluid: str) -> Tuple[Tuple[float, ...], Tuple[float,
     t_krit = CP.PropsSI("Tcrit", fluid)
 
     t_min_fluid = CP.PropsSI("Tmin", fluid)
-    t_start = max(t_min_fluid + 0.1, 200.0) 
-    
+    t_start = max(t_min_fluid + 0.1, 200.0)
+
     t_kurve = np.linspace(t_start, t_krit - 0.1, 100)
     s_siedelinie = [CP.PropsSI("S", "T", t, "Q", 0, fluid) / 1000 for t in t_kurve]
     s_taulinie = [CP.PropsSI("S", "T", t, "Q", 1, fluid) / 1000 for t in t_kurve]
     T_kurve_C = [t - 273.15 for t in t_kurve]
-    
+
     s_g = s_siedelinie + s_taulinie[::-1]
     T_g = T_kurve_C + T_kurve_C[::-1]
     return tuple(s_g), tuple(T_g)
@@ -43,7 +43,7 @@ class ClausiusRankineProzess:
         fluid: str = "Water"
     ) -> None:
         self.fluid = fluid
-        
+
         if has_zue and (p_zue is None or T_zue is None):
             raise ValueError("Bei has_zue=True müssen p_zue und T_zue angegeben werden.")
 
@@ -68,8 +68,26 @@ class ClausiusRankineProzess:
 
         self.zustand: Dict[str, ZustandDict] = {}
 
+    # Interne Hilfsfunktionen für Dampfzustand / Turbine / Pumpe / Siedepunkt
 
-    # Interne Hilfsfunktionen für Turbine / Pumpe / Siedepunkt
+    def _dampfzustand(self, p: float, T: float, tol_K: float = 0.05) -> ZustandDict:
+        """Berechnet einen Dampfzustand (überhitzt oder Sattdampf innerhalb der Toleranz)."""
+        p_crit = CP.PropsSI("Pcrit", self.fluid)
+        if p < p_crit:
+            T_sat = CP.PropsSI("T", "P", p, "Q", 1, self.fluid)
+            if abs(T - T_sat) <= tol_K:
+                h = CP.PropsSI("H", "P", p, "Q", 1, self.fluid)
+                s = CP.PropsSI("S", "P", p, "Q", 1, self.fluid)
+                return {"p": p, "T": T_sat, "h": h, "s": s}
+            if T < T_sat:
+                raise ValueError(
+                    f"Kein Dampfzustand: T = {T - 273.15:.2f} °C liegt unterhalb der "
+                    f"Sättigungstemperatur T_sat = {T_sat - 273.15:.2f} °C bei {p / 1e5:.2f} bar."
+                )
+
+        h = CP.PropsSI("H", "P", p, "T", T, self.fluid)
+        s = CP.PropsSI("S", "P", p, "T", T, self.fluid)
+        return {"p": p, "T": T, "h": h, "s": s}
 
     def _turbinenstufe(
         self, h_in: float, s_in: float, p_out: float
@@ -107,18 +125,12 @@ class ClausiusRankineProzess:
         T = CP.PropsSI("T", "P", p, "Q", 0, self.fluid)
         return {"p": p, "T": T, "h": h, "s": s}
 
-
     # Hauptberechnung
 
     def berechne_zustaende(self) -> None:
-        try:
-            h1 = CP.PropsSI("H", "P", self.p_kessel, "T", self.T_max, self.fluid)
-            s1 = CP.PropsSI("S", "P", self.p_kessel, "T", self.T_max, self.fluid)
-        except ValueError:
-            h1 = CP.PropsSI("H", "P", self.p_kessel, "Q", 1, self.fluid)
-            s1 = CP.PropsSI("S", "P", self.p_kessel, "Q", 1, self.fluid)
-
-        self.zustand["1"] = {"p": self.p_kessel, "T": self.T_max, "h": h1, "s": s1}
+        self.zustand["1"] = self._dampfzustand(self.p_kessel, self.T_max)
+        h1 = self.zustand["1"]["h"]
+        s1 = self.zustand["1"]["s"]
 
         if not self.has_zue:
             self.zustand["2s"], self.zustand["2"] = self._turbinenstufe(h1, s1, self.p_kond)
@@ -137,13 +149,9 @@ class ClausiusRankineProzess:
         else:
             self.zustand["2s"], self.zustand["2"] = self._turbinenstufe(h1, s1, self.p_zue)
 
-            try:
-                h3z = CP.PropsSI("H", "P", self.p_zue, "T", self.T_zue, self.fluid)
-                s3z = CP.PropsSI("S", "P", self.p_zue, "T", self.T_zue, self.fluid)
-            except ValueError:
-                h3z = CP.PropsSI("H", "P", self.p_zue, "Q", 1, self.fluid)
-                s3z = CP.PropsSI("S", "P", self.p_zue, "Q", 1, self.fluid)
-            self.zustand["3z"] = {"p": self.p_zue, "T": self.T_zue, "h": h3z, "s": s3z}
+            self.zustand["3z"] = self._dampfzustand(self.p_zue, self.T_zue)
+            h3z = self.zustand["3z"]["h"]
+            s3z = self.zustand["3z"]["s"]
 
             self.zustand["4s"], self.zustand["4"] = self._turbinenstufe(h3z, s3z, self.p_kond)
 
@@ -171,7 +179,6 @@ class ClausiusRankineProzess:
         T_sat_kond = self.zustand["5" if self.has_zue else "3"]["T"]
         self.tau = self.T_max / T_sat_kond
 
-
     # Diagrammdaten
 
     def get_saettigungslinie(self) -> Tuple[List[float], List[float]]:
@@ -191,15 +198,17 @@ class ClausiusRankineProzess:
 
     def _get_superheat_curve(self, p_target: float, T_end: float):
         h_sat = CP.PropsSI("H", "P", p_target, "Q", 1, self.fluid)
+        T_sat = CP.PropsSI("T", "P", p_target, "Q", 1, self.fluid)
+        if T_end <= T_sat + 0.05:
+            return [], []
         try:
             h_end = CP.PropsSI("H", "P", p_target, "T", T_end, self.fluid)
         except ValueError:
-
             h_end = h_sat
 
         if h_sat >= h_end - 0.1:
             return [], []
-            
+
         h_arr = np.linspace(h_sat, h_end, 20)
         s_arr = [CP.PropsSI("S", "P", p_target, "H", h, self.fluid) / 1000 for h in h_arr]
         T_arr_C = [CP.PropsSI("T", "P", p_target, "H", h, self.fluid) - 273.15 for h in h_arr]
