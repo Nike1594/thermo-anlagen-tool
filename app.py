@@ -362,7 +362,7 @@ if prozess_auswahl == "Clausius-Rankine-Prozess":
         try:
             p_opt_pa = CP.PropsSI('P', 'T', T_max + 273.15, 'Q', 1, cr_fluid)
             p_verd = p_opt_pa / 100000
-            st.sidebar.success(f"Automatischer Kesseldruck: **{p_verd:.2f} bar**")
+            st.sidebar.success(f"Automatischer Kesseldruck: **{p_verd:.3f} bar**")
         except ValueError:
             st.sidebar.warning(f"{T_max} °C ist überkritisch für {selected_orc_display}. Manueller Druck erforderlich.")
             p_verd = p_verd_manuell
@@ -381,7 +381,7 @@ if prozess_auswahl == "Clausius-Rankine-Prozess":
             T_sat_kessel_C = CP.PropsSI('T', 'P', p_verd * 100000, 'Q', 1, cr_fluid) - 273.15
         except Exception:
             T_sat_kessel_C = None
-    T_zu_niedrig = T_sat_kessel_C is not None and T_max < T_sat_kessel_C - 0.01
+    T_zu_niedrig = T_sat_kessel_C is not None and T_max < T_sat_kessel_C - 0.05
 
     zue_moeglich = (float(p_verd) - 1.0) > (float(p_K) + 0.1)
     zue_fehler = has_zue and not zue_moeglich
