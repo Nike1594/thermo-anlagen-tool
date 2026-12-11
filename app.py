@@ -2011,7 +2011,7 @@ elif prozess_auswahl == "Kälteanlage (Kompressionskältemaschine)":
         st.info("Tipp: Wenn du über den Druck steuerst, stelle sicher, dass dieser innerhalb der Sättigungsgrenzen (zwischen Tripel- und kritischem Punkt) des gewählten Kältemittels liegt.")
 
     st.divider()
-    bautyp_text = "zweistufigen" if is_2stage else "einstufigen"
+    bautyp_text = "zweistufig" if is_2stage else "einstufig"
     st.subheader(f"Parameterstudie: COP (Wärmepumpe) vs. EER (Kältemaschine)")
     st.write(f"Einfluss der Temperaturniveaus auf die Effizienz im **{bautyp_text}** Betrieb. Der graue Bereich markiert die absolute technische Grenze durch Ölzersetzung im Verdichter (Heißgastemperatur $> 120 °C$).")
     
